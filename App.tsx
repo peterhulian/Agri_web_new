@@ -18,6 +18,8 @@ import ManageProductsScreen from './screens/ManageProductsScreen';
 import ViewOrdersScreen from './screens/ViewOrdersScreen';
 import SellerDashboardScreen from './screens/SellerDashboardScreen';
 import BuyerDashboardScreen from './screens/BuyerDashboardScreen';
+import IncomingOrdersScreen from './screens/IncomingOrdersScreen';
+import AnalyticsScreen from './screens/AnalyticsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -44,6 +46,8 @@ export default function App() {
                     <Stack.Screen name="ViewOrders" component={ViewOrdersScreen} />
                     <Stack.Screen name="SellerDashboard" component={SellerDashboardScreen} />
                     <Stack.Screen name="BuyerDashboard" component={BuyerDashboardScreen} />
+                    <Stack.Screen name="IncomingOrders" component={IncomingOrdersScreen} />
+                    <Stack.Screen name="Analytics" component={AnalyticsScreen} />
                 </Stack.Navigator>
             </NavigationContainer>
         </SafeAreaProvider>

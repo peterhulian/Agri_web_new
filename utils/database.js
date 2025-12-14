@@ -71,7 +71,7 @@ export const checkCredentials = async (email, password) => {
 };
 
 // ==========================================
-// 2. DATA MANAGEMENT
+// 2. DATA MANAGEMENT (ADMIN & APP DATA)
 // ==========================================
 
 export const getCustomers = async () => {
@@ -91,7 +91,7 @@ export const updateCustomer = async (id, name, email, password, role) => {
 };
 
 // ==========================================
-// 3. PRODUCT MANAGEMENT
+// 3. PRODUCT MANAGEMENT (Global)
 // ==========================================
 
 export const getProducts = async () => {
@@ -122,7 +122,6 @@ export const getTotalOrders = async () => {
 // ==========================================
 
 export const getOrders = async () => {
-    // 👇 FIX: Added '!purchase_details_customer_id_fkey' to specify we want the BUYER
     const { data, error } = await supabase
         .from('purchase_details')
         .select(`
@@ -142,12 +141,10 @@ export const getOrders = async () => {
 };
 
 // ==========================================
-// 5. RIDER MANAGEMENT (FIXED)
+// 5. RIDER MANAGEMENT
 // ==========================================
 
 export const getActiveOrders = async () => {
-    // 👇 FIX: Added '!purchase_details_customer_id_fkey' here too
-    // This tells Supabase: "Join using the customer_id column (The Buyer), NOT the rider_id column."
     const { data, error } = await supabase
         .from('purchase_details')
         .select(`
@@ -176,6 +173,140 @@ export const updateOrderStatus = async (orderId, newStatus, riderId = null) => {
         .eq('id', orderId);
 
     if (error) throw error;
+};
+
+// ==========================================
+// 6. SELLER DASHBOARD ANALYTICS
+// ==========================================
+
+// Get all products belonging to a specific seller
+export const getSellerListings = async (sellerId) => {
+    const { data, error } = await supabase
+        .from('product')
+        .select('*')
+        .eq('seller_id', sellerId)
+        .order('id', { ascending: false });
+
+    if (error) {
+        console.error("Error fetching seller listings:", error);
+        return [];
+    }
+    return data;
+};
+
+// Add a new product linked to the seller
+export const addSellerProduct = async (name, price, description, sellerId, stock, image, category) => {
+    const { data, error } = await supabase
+        .from('product')
+        .insert([{ 
+            product_name: name, 
+            unit_price: parseFloat(price), 
+            description: description,
+            seller_id: sellerId,
+            stock: parseInt(stock),        
+            image_url: image,              
+            category: category
+        }]);
+
+    if (error) throw error;
+    return data;
+};
+
+// Get Seller Analytics (Revenue, Fulfillment, etc.)
+export const getSellerStats = async (sellerId) => {
+    try {
+        const { data: orders, error } = await supabase
+            .from('purchase_details')
+            .select(`
+                id,
+                status,
+                quantity,
+                product ( unit_price, seller_id, product_name )
+            `)
+            .not('product', 'is', null); 
+
+        if (error) throw error;
+
+        // Filter orders that belong to THIS seller
+        const myOrders = orders.filter(o => o.product?.seller_id === sellerId);
+
+        // A. Revenue
+        const totalRevenue = myOrders.reduce((sum, order) => {
+            return sum + (order.quantity * (order.product?.unit_price || 0));
+        }, 0);
+
+        // B. Fulfillment Rate
+        const totalCount = myOrders.length;
+        const deliveredCount = myOrders.filter(o => o.status === 'Delivered').length;
+        const fulfillmentRate = totalCount === 0 ? 0 : Math.round((deliveredCount / totalCount) * 100);
+
+        // C. Incoming Orders
+        const incomingCount = myOrders.filter(o => o.status === 'Pending').length;
+
+        // D. Top Selling Products
+        const productSales = {};
+        myOrders.forEach(order => {
+            const pName = order.product?.product_name || "Unknown";
+            const earning = order.quantity * (order.product?.unit_price || 0);
+            
+            if (!productSales[pName]) productSales[pName] = { sold: 0, earnings: 0 };
+            productSales[pName].sold += order.quantity;
+            productSales[pName].earnings += earning;
+        });
+
+        const topProducts = Object.keys(productSales).map(key => ({
+            name: key,
+            sold: productSales[key].sold,
+            earnings: productSales[key].earnings
+        })).sort((a, b) => b.earnings - a.earnings).slice(0, 3);
+
+        return {
+            revenue: totalRevenue,
+            fulfillmentRate,
+            incomingOrders: incomingCount,
+            topProducts
+        };
+
+    } catch (err) {
+        console.error("Error fetching seller stats:", err);
+        return { revenue: 0, fulfillmentRate: 0, incomingOrders: 0, topProducts: [] };
+    }
+};
+
+// Get the actual list of pending orders for a seller
+export const getSellerIncomingOrders = async (sellerId) => {
+    try {
+        const { data, error } = await supabase
+            .from('purchase_details')
+            .select(`
+                id,
+                created_at,
+                quantity,
+                status,
+                customer:purchase_details_customer_id_fkey ( name, address, phone ),
+                product!inner ( product_name, unit_price, seller_id ) 
+            `)
+            .eq('product.seller_id', sellerId) // Filter by Seller
+            .eq('status', 'Pending')           // Only show Pending orders
+            .order('created_at', { ascending: true }); // Oldest first
+
+        if (error) throw error;
+        return data;
+    } catch (err) {
+        console.error("Error fetching incoming orders:", err);
+        return [];
+    }
+};
+
+// Update an existing product
+export const updateSellerProduct = async (id, updates) => {
+    const { data, error } = await supabase
+        .from('product')
+        .update(updates)
+        .eq('id', id);
+
+    if (error) throw error;
+    return data;
 };
 
 export const initDb = async () => {
