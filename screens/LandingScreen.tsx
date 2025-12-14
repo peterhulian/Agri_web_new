@@ -1,6 +1,10 @@
 // screens/LandingScreen.tsx
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView } from 'react-native';
+import { useState } from 'react';
+// 1. Add 'TextInput' back to this list
+import { View, Text, StyleSheet, TouchableOpacity, Alert, TextInput } from 'react-native';
+
+// 2. Keep SafeAreaView here
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';

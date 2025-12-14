@@ -1,7 +1,7 @@
-// screens/ManageUsersScreen.tsx
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, FlatList, Alert } from 'react-native';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useFocusEffect, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { getCustomers, removeCustomer } from '../utils/database';
 
@@ -14,17 +14,20 @@ type Customer = {
     role: string;
 };
 
-// Add EditUser to the list of screens
 type RootStackParamList = {
     AdminDashboard: undefined;
-    ManageUsers: undefined;
+    ManageUsers: { user: Customer };
     EditUser: { customer: Customer };
 };
 
 type ManageUsersScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'ManageUsers'>;
+type ManageUsersScreenRouteProp = RouteProp<RootStackParamList, 'ManageUsers'>;
 
 const ManageUsersScreen: React.FC = () => {
     const navigation = useNavigation<ManageUsersScreenNavigationProp>();
+    const route = useRoute<ManageUsersScreenRouteProp>();
+    const { user } = route.params; 
+
     const [customers, setCustomers] = useState<Customer[]>([]);
     const [refreshing, setRefreshing] = useState<boolean>(false);
 
@@ -32,7 +35,8 @@ const ManageUsersScreen: React.FC = () => {
         setRefreshing(true);
         try {
             const customerList = await getCustomers();
-            setCustomers(customerList);
+            console.log("Fetched customers:", customerList); 
+            setCustomers(customerList || []); 
         } catch (error) {
             console.error("Error fetching customers:", error);
             Alert.alert("Error", "Could not load customer data.");
@@ -41,9 +45,8 @@ const ManageUsersScreen: React.FC = () => {
         }
     };
 
-    // Use useFocusEffect to refresh data whenever the screen is focused
     useFocusEffect(
-        React.useCallback(() => {
+        useCallback(() => {
             fetchCustomers();
         }, [])
     );
@@ -72,7 +75,6 @@ const ManageUsersScreen: React.FC = () => {
     };
 
     const handleEditCustomer = (customer: Customer) => {
-        // Navigate to the new EditUser screen, passing the customer object
         navigation.navigate('EditUser', { customer });
     };
 
@@ -87,8 +89,9 @@ const ManageUsersScreen: React.FC = () => {
 
     const renderItem = ({ item }: { item: Customer }) => (
         <View style={styles.tableRow}>
-            <Text style={[styles.tableCell, styles.nameCell]}>{item.name}</Text>
-            <Text style={[styles.tableCell, styles.roleCell]}>{item.role}</Text>
+            <Text style={[styles.tableCell, styles.nameCell]}>{item.name || 'Unknown'}</Text>
+            <Text style={[styles.tableCell, styles.roleCell]}>{item.role || 'User'}</Text>
+            
             <View style={[styles.tableCell, styles.statusCell]}>
                 <Text style={styles.statusActive}>Active</Text>
             </View>
@@ -116,23 +119,25 @@ const ManageUsersScreen: React.FC = () => {
             </View>
             <View style={styles.profileSection}>
                 <View style={styles.profileImage} />
-                <Text style={styles.profileName}>Prince Sambaan</Text>
-                <Text style={styles.profileRole}>Admin</Text>
+                <Text style={styles.profileName}>{user.name}</Text>
+                <Text style={styles.profileRole}>{user.role}</Text>
             </View>
             <View style={styles.content}>
                 <Text style={styles.sectionTitle}>User Management</Text>
-                <TouchableOpacity style={styles.addButton}>
-                    <Text style={styles.addButtonText}>Add New User</Text>
-                </TouchableOpacity>
+                
+                {/* Button Removed Here */}
+
+                {/* 👇 FIX: Added flex: 1 to styles.tableContainer below so it fills space and scrolls */}
                 <View style={styles.tableContainer}>
                     {renderHeader()}
                     <FlatList
                         data={customers}
-                        keyExtractor={item => item.id.toString()}
+                        keyExtractor={item => item.id ? item.id.toString() : Math.random().toString()}
                         renderItem={renderItem}
                         ListEmptyComponent={<Text style={styles.emptyText}>No customers found.</Text>}
                         onRefresh={fetchCustomers}
                         refreshing={refreshing}
+                        contentContainerStyle={{ paddingBottom: 20 }} // Adds padding at the bottom of the list
                     />
                 </View>
             </View>
@@ -146,7 +151,7 @@ const styles = StyleSheet.create({
     backButton: { padding: 5, left: 0 },
     backButtonText: { fontSize: 24, color: '#fff' },
     headerText: { fontSize: 20, fontWeight: 'bold', color: '#fff', flex: 1, textAlign: 'center' },
-    profileIcon: { /* Add styles for the profile icon */ },
+    profileIcon: { },
     profilePlaceholder: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#e0f7e0' },
     profileSection: { alignItems: 'center', padding: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee' },
     profileImage: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#e0f7e0', marginBottom: 10 },
@@ -154,20 +159,14 @@ const styles = StyleSheet.create({
     profileRole: { fontSize: 14, color: '#4CAF50', marginBottom: 20 },
     content: { flex: 1, padding: 20 },
     sectionTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', marginBottom: 15 },
-    addButton: {
-        backgroundColor: '#4CAF50',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderRadius: 5,
-        alignSelf: 'flex-start',
-        marginBottom: 20,
-    },
-    addButtonText: { color: '#fff', fontWeight: 'bold' },
+    // Removed addButton styles since we don't need them anymore
     tableContainer: {
+        flex: 1, // 👈 KEY FIX: Allows the container to expand and scroll
         borderWidth: 1,
         borderColor: '#ccc',
         borderRadius: 5,
         overflow: 'hidden',
+        marginBottom: 20, // Add some space at the bottom
     },
     tableHeader: {
         flexDirection: 'row',

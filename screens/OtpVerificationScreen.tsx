@@ -1,11 +1,10 @@
-// screens/OtpVerificationScreen.tsx
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TextInput, TouchableOpacity, Alert } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RouteProp } from '@react-navigation/native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { verifyEmailOtp, resendOtp } from '../utils/database'; 
 
-// Add a new type for the Customer object to get user role
+// Define Customer Type
 type Customer = {
     id: number;
     name: string;
@@ -15,57 +14,90 @@ type Customer = {
     role: string;
 };
 
-// Define the navigation prop type for this screen
+// Update Params to accept EITHER email (from Register) OR user (from Login)
 type RootStackParamList = {
+    OtpVerification: { email?: string; user?: Customer }; 
     Login: undefined;
-    OtpVerification: { user: Customer };
     AdminDashboard: { user: Customer };
     UserDashboard: { user: Customer };
-    RiderDashboard: { user: Customer }; // Add this line
+    RiderDashboard: { user: Customer };
 };
 
-type OtpVerificationScreenRouteProp = RouteProp<RootStackParamList, 'OtpVerification'>;
-type OtpVerificationScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type OtpRouteProp = RouteProp<RootStackParamList, 'OtpVerification'>;
 
 const OtpVerificationScreen: React.FC = () => {
-    const navigation = useNavigation<OtpVerificationScreenNavigationProp>();
-    const route = useRoute<OtpVerificationScreenRouteProp>();
+    const navigation = useNavigation<any>();
+    const route = useRoute<OtpRouteProp>();
     
-    // Check if user is passed in params, if not, create a mock user for testing
-    // You should replace this with a real user object from your login screen
-    const user = route.params?.user || {
-        id: 0,
-        name: 'Guest User',
-        email: 'guest@example.com',
-        phone: '09123456789',
-        password: 'password',
-        role: 'rider', // Change this role to 'admin' or 'user' to test other dashboards
-    };
-
+    // Get params. 'email' comes from Register, 'user' comes from Login.
+    const { email, user } = route.params; 
+    
     const [otp, setOtp] = useState('');
+    const [loading, setLoading] = useState(false);
 
-    const handleVerifyOtp = () => {
-        // Direct navigation to the dashboard based on the user's role.
-        // OTP validation has been temporarily removed for development purposes.
-        
-        // Conditional navigation based on user's role
-        if (user.role === 'admin') {
-            Alert.alert('Success', 'Navigating to Admin Dashboard.');
-            navigation.replace('AdminDashboard', { user: user });
-        } else if (user.role === 'user') {
-            Alert.alert('Success', 'Navigating to User Dashboard.');
-            navigation.replace('UserDashboard', { user: user });
-        } else if (user.role === 'rider') {
-            Alert.alert('Success', 'Navigating to Rider Dashboard.');
-            navigation.replace('RiderDashboard', { user: user });
-        } else {
-            Alert.alert('Error', 'Invalid user role.');
+    // Display email if available, otherwise show user's email
+    const displayEmail = email || user?.email || 'your email';
+
+    const handleVerifyOtp = async () => {
+        setLoading(true);
+
+        try {
+            // ====================================================
+            // SCENARIO 1: REGISTRATION VERIFICATION
+            // (We have an 'email' but no full 'user' object yet)
+            // ====================================================
+            if (email) {
+                if (!otp || otp.length < 8) {
+                    Alert.alert('Error', 'Please enter the code sent to your email.');
+                    setLoading(false);
+                    return;
+                }
+
+                // Verify with Supabase
+                await verifyEmailOtp(email, otp);
+                
+                Alert.alert('Success', 'Email verified! Please login.');
+                navigation.navigate('Login');
+            } 
+            
+            // ====================================================
+            // SCENARIO 2: LOGIN REDIRECTION
+            // (We have a 'user' object from the Login Screen)
+            // ====================================================
+            else if (user) {
+                // Since we don't have a 2FA system set up for login yet,
+                // we assume if they got here, they can proceed.
+                // You can add a specific Login OTP check here later if needed.
+                
+                if (user.role === 'admin') {
+                    navigation.replace('AdminDashboard', { user });
+                } else if (user.role === 'rider') {
+                    navigation.replace('RiderDashboard', { user });
+                } else {
+                    // Default to User Dashboard
+                    navigation.replace('UserDashboard', { user });
+                }
+            }
+
+        } catch (error: any) {
+            console.error('Verification error:', error);
+            Alert.alert('Error', 'Invalid code or authentication failed.');
+        } finally {
+            setLoading(false);
         }
     };
 
-    const handleResendOtp = () => {
-        console.log('Resend OTP pressed!');
-        Alert.alert('Resend OTP', 'A new OTP has been sent to your email/phone.');
+    const handleResendOtp = async () => {
+        // Only works for registration flow currently
+        const targetEmail = email || user?.email;
+        if (!targetEmail) return;
+
+        try {
+            await resendOtp(targetEmail);
+            Alert.alert('Sent', 'A new code has been sent to ' + targetEmail);
+        } catch (error: any) {
+            Alert.alert('Error', 'Could not resend code: ' + error.message);
+        }
     };
 
     return (
@@ -74,113 +106,65 @@ const OtpVerificationScreen: React.FC = () => {
                 <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
                     <Text style={styles.backButtonText}>←</Text>
                 </TouchableOpacity>
-                <Text style={styles.headerText}>OTP Verification</Text>
+                <Text style={styles.headerText}>Verification</Text>
             </View>
             <View style={styles.content}>
-                <Text style={styles.title}>Verify Your Identity</Text>
-                <Text style={styles.subtitle}>
-                    An OTP has been sent to your email/phone.
+                <Text style={styles.title}>
+                    {user ? 'Security Check' : 'Enter Code'}
                 </Text>
-                <TextInput
-                    style={styles.input}
-                    placeholder="Enter OTP"
-                    placeholderTextColor="#999"
-                    keyboardType="numeric"
-                    maxLength={6}
-                    value={otp}
-                    onChangeText={setOtp}
-                />
-                <TouchableOpacity style={styles.verifyButton} onPress={handleVerifyOtp}>
-                    <Text style={styles.verifyButtonText}>Verify OTP</Text>
+                <Text style={styles.subtitle}>
+                    {user 
+                        ? 'Click below to proceed to your dashboard.' 
+                        : `We sent a code to ${displayEmail}`
+                    }
+                </Text>
+                
+                {/* Only show Input if it's Registration (email exists) */}
+                {email && (
+                    <TextInput
+                        style={styles.input}
+                        placeholder="123456"
+                        placeholderTextColor="#999"
+                        keyboardType="numeric"
+                        maxLength={8}
+                        value={otp}
+                        onChangeText={setOtp}
+                    />
+                )}
+                
+                <TouchableOpacity 
+                    style={[styles.verifyButton, loading && { opacity: 0.7 }]} 
+                    onPress={handleVerifyOtp}
+                    disabled={loading}
+                >
+                    <Text style={styles.verifyButtonText}>
+                        {loading ? 'Processing...' : (user ? 'Proceed to Dashboard' : 'Verify Email')}
+                    </Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={handleResendOtp}>
-                    <Text style={styles.resendLink}>Resend OTP</Text>
-                </TouchableOpacity>
+                
+                {email && (
+                    <TouchableOpacity onPress={handleResendOtp}>
+                        <Text style={styles.resendLink}>Resend Code</Text>
+                    </TouchableOpacity>
+                )}
             </View>
         </SafeAreaView>
     );
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#fff',
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
-        backgroundColor: '#4CAF50',
-    },
-    headerText: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#fff',
-        flex: 1,
-        textAlign: 'center',
-        marginRight: 20,
-    },
-    backButton: {
-        position: 'absolute',
-        left: 20,
-        top: 20,
-        zIndex: 1,
-    },
-    backButtonText: {
-        fontSize: 24,
-        color: '#fff',
-    },
-    content: {
-        flex: 1,
-        alignItems: 'center',
-        padding: 20,
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: '#333',
-        marginBottom: 5,
-    },
-    subtitle: {
-        fontSize: 16,
-        color: '#888',
-        textAlign: 'center',
-        marginBottom: 20,
-    },
-    input: {
-        width: '100%',
-        backgroundColor: '#f0f0f0',
-        borderRadius: 8,
-        paddingHorizontal: 15,
-        paddingVertical: 12,
-        marginBottom: 15,
-        textAlign: 'center',
-        fontSize: 18,
-    },
-    verifyButton: {
-        width: '100%',
-        backgroundColor: '#4CAF50',
-        paddingVertical: 15,
-        borderRadius: 30,
-        alignItems: 'center',
-        marginTop: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 3.84,
-        elevation: 5,
-    },
-    verifyButtonText: {
-        color: '#fff',
-        fontSize: 20,
-        fontWeight: 'bold',
-    },
-    resendLink: {
-        color: '#4CAF50',
-        marginTop: 20,
-        fontWeight: 'bold',
-    },
+    container: { flex: 1, backgroundColor: '#fff' },
+    header: { flexDirection: 'row', alignItems: 'center', padding: 20, backgroundColor: '#4CAF50' },
+    headerText: { fontSize: 20, fontWeight: 'bold', color: '#fff', flex: 1, textAlign: 'center', marginRight: 20 },
+    backButton: { position: 'absolute', left: 20, zIndex: 1 },
+    backButtonText: { fontSize: 24, color: '#fff' },
+    content: { flex: 1, alignItems: 'center', padding: 20, paddingTop: 50 },
+    title: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 10 },
+    subtitle: { fontSize: 16, color: '#666', textAlign: 'center', marginBottom: 30 },
+    input: { width: '80%', backgroundColor: '#f0f0f0', borderRadius: 8, padding: 15, marginBottom: 20, fontSize: 24, textAlign: 'center', letterSpacing: 5 },
+    verifyButton: { width: '100%', backgroundColor: '#4CAF50', padding: 15, borderRadius: 30, alignItems: 'center' },
+    verifyButtonText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+    resendLink: { color: '#4CAF50', marginTop: 20, fontWeight: 'bold' },
 });
 
 export default OtpVerificationScreen;

@@ -1,167 +1,183 @@
-// utils/database.js
+import { supabase } from '../lib/supabase';
 
-import * as SQLite from 'expo-sqlite';
+// ==========================================
+// 1. AUTHENTICATION FUNCTIONS
+// ==========================================
 
-// Function to get a database connection
-const getDb = async () => {
-    // This creates or opens the local database file named 'agri-web.db'
-    const db = await SQLite.openDatabaseAsync('agri-web.db');
-    return db;
+export const signUpUser = async (email, password, name, phone, role) => {
+    const { data, error } = await supabase.auth.signUp({
+        email: email,
+        password: password,
+        options: {
+            data: {
+                name: name,
+                phone: phone,
+                role: role, 
+            },
+        },
+    });
+
+    if (error) throw error;
+
+    if (data) {
+        const { error: insertError } = await supabase
+            .from('customer')
+            .insert([
+                { 
+                    name: name,
+                    email: email,
+                    phone: phone,
+                    password: password, 
+                    role: role
+                }
+            ]);
+
+        if (insertError) {
+            console.error("Error inserting into customer table:", insertError);
+            throw insertError; 
+        }
+    }
+    return data;
 };
 
-// Function to initialize all database tables
-export const initDb = async () => {
-    const db = await getDb();
-    await db.execAsync(
-      `PRAGMA journal_mode = WAL;
-       CREATE TABLE IF NOT EXISTS customer (
-         id INTEGER PRIMARY KEY NOT NULL, 
-         name TEXT NOT NULL, 
-         email TEXT NOT NULL, 
-         phone TEXT NOT NULL, 
-         password TEXT NOT NULL, 
-         role TEXT NOT NULL
-       );
-        CREATE TABLE IF NOT EXISTS product (
-            id INTEGER PRIMARY KEY NOT NULL,
-            product_name TEXT NOT NULL,
-            description TEXT,
-            unit_price REAL NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS purchase_details (
-            product_details_id INTEGER NOT NULL,
-            customer_id INTEGER NOT NULL,
-            quantity INTEGER NOT NULL,
-            FOREIGN KEY(product_details_id) REFERENCES product(id),
-            FOREIGN KEY(customer_id) REFERENCES customer(id)
-        );`
-    );
-    console.log('DB initialized successfully!');
+export const verifyEmailOtp = async (email, token) => {
+    const { data, error } = await supabase.auth.verifyOtp({
+        email: email,
+        token: token,
+        type: 'signup',
+    });
+    if (error) throw error;
+    return data;
 };
 
-// Function to insert a new customer into the database
-export const insertCustomer = async (name, email, phone, password, role) => {
-  const db = await getDb();
-  await db.runAsync(
-    'INSERT INTO customer (name, email, phone, password, role) VALUES (?, ?, ?, ?, ?);', 
-    name, 
-    email, 
-    phone, 
-    password, 
-    role
-  );
+export const resendOtp = async (email) => {
+    const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email,
+    });
+    if (error) throw error;
 };
 
-// Function to check for an existing email to prevent duplicates
-export const checkEmailExists = async (email) => {
-  const db = await getDb();
-  const result = await db.getFirstAsync('SELECT * FROM customer WHERE email = ?', email);
-  return result !== null;
-};
-
-// New function to retrieve all customers
-export const getCustomers = async () => {
-    const db = await getDb();
-    try {
-        const allCustomers = await db.getAllAsync('SELECT * FROM customer;');
-        return allCustomers;
-    } catch (error) {
-        console.error("Error getting customers:", error);
-        return [];
-    }
-};
-
-// New function to check user credentials
 export const checkCredentials = async (email, password) => {
-    const db = await getDb();
-    try {
-        const user = await db.getFirstAsync(
-            'SELECT * FROM customer WHERE email = ? AND password = ?', 
-            [email, password]
-        );
-        return user; // Returns user object if found, otherwise null
-    } catch (error) {
-        console.error("Error checking credentials:", error);
-        return null;
-    }
+    const { data, error } = await supabase
+        .from('customer')
+        .select('*')
+        .eq('email', email)
+        .eq('password', password)
+        .single();
+
+    if (error) return null;
+    return data;
 };
 
-// Corrected function to get the total number of products
-export const getTotalProducts = async () => {
-    const db = await getDb();
-    try {
-        // Use 'product' table name
-        const result = await db.getFirstAsync('SELECT count(*) as count FROM product;');
-        return result.count;
-    } catch (error) {
-        console.error("Error getting total products:", error);
-        return 0;
-    }
-};
+// ==========================================
+// 2. DATA MANAGEMENT
+// ==========================================
 
-// Corrected function to get the total number of orders
-export const getTotalOrders = async () => {
-    const db = await getDb();
-    try {
-        // Use 'purchase_details' table name
-        const result = await db.getFirstAsync('SELECT count(*) as count FROM purchase_details;');
-        return result.count;
-    } catch (error) {
-        console.error("Error getting total orders:", error);
-        return 0;
-    }
+export const getCustomers = async () => {
+    const { data, error } = await supabase.from('customer').select('*');
+    if (error) return [];
+    return data;
 };
 
 export const removeCustomer = async (id) => {
-    const db = await getDb();
-    try {
-        await db.runAsync('DELETE FROM customer WHERE id = ?;', id);
-        console.log("Customer removed successfully.");
-    } catch (error) {
-        console.error("Error removing customer:", error);
-        throw error;
-    }
-};
-
-export const updateCustomerRole = async (id, newRole) => {
-    const db = await getDb();
-    try {
-        await db.runAsync('UPDATE customer SET role = ? WHERE id = ?;', newRole, id);
-        console.log("Customer role updated successfully.");
-    } catch (error) {
-        console.error("Error updating customer role:", error);
-        throw error;
-    }
+    const { error } = await supabase.from('customer').delete().eq('id', id);
+    if (error) throw error;
 };
 
 export const updateCustomer = async (id, name, email, password, role) => {
-    const db = await getDb();
-    try {
-        await db.runAsync(
-            'UPDATE customer SET name = ?, email = ?, password = ?, role = ? WHERE id = ?;',
-            name,
-            email,
-            password,
-            role,
-            id
-        );
-        console.log("Customer updated successfully.");
-    } catch (error) {
-        console.error("Error updating customer:", error);
-        throw error;
-    }
+    const { error } = await supabase.from('customer').update({ name, email, password, role }).eq('id', id);
+    if (error) throw error;
 };
 
-export const getCustomerRoleByEmail = async (email) => {
-    const db = await getDb();
-    try {
-        const result = await db.getFirstAsync(
-            'SELECT role FROM customer WHERE email = ?;',
-            email
-        );
-        return result ? result.role : null;
-    } catch (error) {
-        console.error("Error getting customer role:", error);
-        throw error;
+// ==========================================
+// 3. PRODUCT MANAGEMENT
+// ==========================================
+
+export const getProducts = async () => {
+    const { data, error } = await supabase.from('product').select('*').order('id', { ascending: true });
+    if (error) return [];
+    return data;
+};
+
+export const deleteProduct = async (id) => {
+    const { error } = await supabase.from('product').delete().eq('id', id);
+    if (error) throw error;
+};
+
+export const getTotalProducts = async () => {
+    const { count, error } = await supabase.from('product').select('*', { count: 'exact', head: true });
+    if (error) return 0;
+    return count;
+};
+
+export const getTotalOrders = async () => {
+    const { count, error } = await supabase.from('purchase_details').select('*', { count: 'exact', head: true });
+    if (error) return 0;
+    return count;
+};
+
+// ==========================================
+// 4. ORDER MANAGEMENT (ADMIN)
+// ==========================================
+
+export const getOrders = async () => {
+    // 👇 FIX: Added '!purchase_details_customer_id_fkey' to specify we want the BUYER
+    const { data, error } = await supabase
+        .from('purchase_details')
+        .select(`
+            id,
+            created_at,
+            quantity,
+            customer:purchase_details_customer_id_fkey ( name ),
+            product ( product_name )
+        `)
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error("Error getting orders:", error);
+        return [];
     }
+    return data;
+};
+
+// ==========================================
+// 5. RIDER MANAGEMENT (FIXED)
+// ==========================================
+
+export const getActiveOrders = async () => {
+    // 👇 FIX: Added '!purchase_details_customer_id_fkey' here too
+    // This tells Supabase: "Join using the customer_id column (The Buyer), NOT the rider_id column."
+    const { data, error } = await supabase
+        .from('purchase_details')
+        .select(`
+            id,
+            status,
+            customer:purchase_details_customer_id_fkey ( name, address ), 
+            product ( product_name )
+        `)
+        .neq('status', 'Delivered') 
+        .order('id', { ascending: false });
+
+    if (error) {
+        console.error("Error fetching active orders:", error);
+        return [];
+    }
+    return data;
+};
+
+export const updateOrderStatus = async (orderId, newStatus, riderId = null) => {
+    const updateData = { status: newStatus };
+    if (riderId) updateData.rider_id = riderId;
+
+    const { error } = await supabase
+        .from('purchase_details')
+        .update(updateData)
+        .eq('id', orderId);
+
+    if (error) throw error;
+};
+
+export const initDb = async () => {
+    console.log("Supabase is ready.");
 };

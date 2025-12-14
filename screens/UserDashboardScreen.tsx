@@ -1,10 +1,10 @@
-// screens/UserDashboardScreen.tsx
 import React from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-// Define the Customer type to match your data structure
+// Define the Customer type
 type Customer = {
     id: number;
     name: string;
@@ -14,51 +14,62 @@ type Customer = {
     role: string;
 };
 
-// Define the navigation and route parameters
+// Define Navigation Params
 type RootStackParamList = {
     UserDashboard: { user: Customer };
-    Welcome: undefined;
+    BuyerDashboard: { user: Customer };   // 👈 Renamed from SelectCategory
+    SellerDashboard: { user: Customer };  
 };
 
 type UserDashboardScreenRouteProp = RouteProp<RootStackParamList, 'UserDashboard'>;
-type UserDashboardScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type UserDashboardScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'UserDashboard'>;
 
 const UserDashboardScreen: React.FC = () => {
     const navigation = useNavigation<UserDashboardScreenNavigationProp>();
     const route = useRoute<UserDashboardScreenRouteProp>();
     const { user } = route.params;
 
-    const handleLogout = () => {
-        navigation.replace('Welcome');
+    // Navigate to Buyer Dashboard (Categories)
+    const handleBuy = () => {
+        navigation.navigate('BuyerDashboard', { user }); // 👈 Updated navigation name
+    };
+
+    // Navigate to Seller Dashboard
+    const handleSell = () => {
+        navigation.navigate('SellerDashboard', { user });
     };
 
     return (
         <SafeAreaView style={styles.container}>
+            {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-                    <Text style={styles.backButtonText}>←</Text>
+                <TouchableOpacity onPress={() => navigation.goBack()}>
+                    <Text style={styles.backButton}>{'<'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.headerText}>User Dashboard</Text>
-                <TouchableOpacity style={styles.profileIcon} onPress={handleLogout}>
-                    <Image source={{ uri: 'https://via.placeholder.com/30' }} style={styles.profilePlaceholder} />
-                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Select Category</Text>
+                <View style={{width: 24}} /> 
             </View>
-            <View style={styles.profileSection}>
-                <Image source={{ uri: 'https://via.placeholder.com/80' }} style={styles.profileImage} />
-                <Text style={styles.profileName}>{user.name}</Text>
-                <Text style={styles.profileRole}>{user.role}</Text>
-            </View>
+
+            {/* Main Content */}
             <View style={styles.content}>
-                <Text style={styles.sectionTitle}>User Functions</Text>
-                <View style={styles.buttonContainer}>
-                    <TouchableOpacity style={styles.functionButton}>
-                        <Text style={styles.buttonText}>Order History</Text>
+                <Text style={styles.mainTitle}>Are you Buying or Selling</Text>
+                <Text style={styles.subTitle}>This helps us customize your experience.</Text>
+
+                <View style={styles.selectionContainer}>
+                    {/* Buy Option */}
+                    <TouchableOpacity style={styles.optionWrapper} onPress={handleBuy}>
+                        <View style={styles.circleButton}>
+                            <View style={styles.placeholderIcon} /> 
+                        </View>
+                        <Text style={styles.optionLabel}>Buy</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.functionButton}>
-                        <Text style={styles.buttonText}>Track Order</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.functionButton}>
-                        <Text style={styles.buttonText}>My Profile</Text>
+
+                    {/* Sell Option */}
+                    <TouchableOpacity style={styles.optionWrapper} onPress={handleSell}>
+                        <View style={styles.circleButton}>
+                             <View style={styles.placeholderIcon} />
+                        </View>
+                        <Text style={styles.optionLabel}>Sell</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -67,35 +78,77 @@ const UserDashboardScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5' },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, backgroundColor: '#4CAF50' },
-    backButton: { padding: 5 },
-    backButtonText: { fontSize: 24, color: '#fff' },
-    headerText: { fontSize: 20, fontWeight: 'bold', color: '#fff', flex: 1, textAlign: 'center' },
-    profileIcon: { /* Add styles for the profile icon */ },
-    profilePlaceholder: { width: 30, height: 30, borderRadius: 15 },
-    profileSection: { alignItems: 'center', padding: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee' },
-    profileImage: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#e0f7e0', marginBottom: 10 },
-    profileName: { fontSize: 18, fontWeight: 'bold', color: '#4CAF50' },
-    profileRole: { fontSize: 14, color: '#4CAF50', marginBottom: 20 },
-    content: { flex: 1, padding: 20 },
-    sectionTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', marginBottom: 15 },
-    buttonContainer: {
-        // You can add styles here if you want to arrange buttons differently
-    },
-    functionButton: {
-        backgroundColor: '#fff',
-        padding: 15,
-        borderRadius: 10,
-        marginBottom: 10,
+    container: { flex: 1, backgroundColor: '#fff' },
+    
+    header: {
+        backgroundColor: '#4CAF50',
+        padding: 20,
+        flexDirection: 'row',
         alignItems: 'center',
-        shadowColor: '#000',
+        justifyContent: 'space-between',
+    },
+    backButton: {
+        fontSize: 28,
+        color: '#fff',
+        fontWeight: 'bold',
+    },
+    headerTitle: {
+        fontSize: 20,
+        color: '#fff',
+        fontWeight: 'bold',
+    },
+
+    content: {
+        flex: 1,
+        alignItems: 'center',
+        paddingTop: 50,
+        paddingHorizontal: 20,
+    },
+    mainTitle: {
+        fontSize: 22,
+        fontWeight: 'bold',
+        color: '#1B5E20', 
+        marginBottom: 10,
+    },
+    subTitle: {
+        fontSize: 14,
+        color: '#9E9E9E',
+        textAlign: 'center',
+        marginBottom: 50,
+    },
+
+    selectionContainer: {
+        flexDirection: 'row',
+        gap: 40, 
+    },
+    optionWrapper: {
+        alignItems: 'center',
+    },
+    circleButton: {
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: '#E8F5E9', 
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 10,
+        elevation: 2, 
+        shadowColor: '#000', 
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
-        shadowRadius: 3.84,
-        elevation: 5,
+        shadowRadius: 3,
     },
-    buttonText: { fontSize: 16, fontWeight: 'bold', color: '#333' },
+    placeholderIcon: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        backgroundColor: '#C8E6C9', 
+    },
+    optionLabel: {
+        fontSize: 16,
+        color: '#4CAF50',
+        fontWeight: '500',
+    }
 });
 
 export default UserDashboardScreen;

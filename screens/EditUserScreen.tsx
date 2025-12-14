@@ -1,6 +1,10 @@
 // screens/EditUserScreen.tsx
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { useState } from 'react';
+// 1. Add 'TextInput' back to this list
+import { View, Text, StyleSheet, TouchableOpacity, Alert, TextInput } from 'react-native';
+
+// 2. Keep SafeAreaView here
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { updateCustomer } from '../utils/database';
 

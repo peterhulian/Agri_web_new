@@ -1,6 +1,9 @@
-// screens/LoginScreen.tsx
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TextInput, TouchableOpacity, Alert } from 'react-native';
+// 1. Keep the standard components here (remove SafeAreaView)
+import { View, Text, StyleSheet, TouchableOpacity, Alert, TextInput } from 'react-native';
+
+// 2. Import SafeAreaView from the new library
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { checkCredentials } from '../utils/database';
@@ -22,7 +25,10 @@ type RootStackParamList = {
     Register: undefined;
     Login: undefined;
     Forgot: undefined;
-    OtpVerification: { user: Customer }; // Pass the user object
+    OtpVerification: { user: Customer };
+    AdminDashboard: { user: Customer }; // Added these so we can navigate directly
+    UserDashboard: { user: Customer };
+    RiderDashboard: { user: Customer };
 };
 type LoginScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'Login'>;
 
@@ -44,11 +50,19 @@ const LoginScreen: React.FC = () => {
             const user = await checkCredentials(email, password);
 
             if (user) {
-                // If user is found, navigate to the OtpVerification screen
                 Alert.alert('Success', 'Login successful!');
-                navigation.navigate('OtpVerification', { user }); // Pass the user object here
+                
+                // 👇 FIX: Navigate DIRECTLY to the dashboard based on role
+                // (We skipped the 'OtpVerification' screen here)
+                if (user.role === 'admin') {
+                    navigation.replace('AdminDashboard', { user });
+                } else if (user.role === 'rider') {
+                    navigation.replace('RiderDashboard', { user });
+                } else {
+                    navigation.replace('UserDashboard', { user });
+                }
+
             } else {
-                // If user is not found, display an error
                 Alert.alert('Login Failed', 'Incorrect email or password.');
             }
         } catch (error) {

@@ -1,6 +1,6 @@
-// screens/AdminDashboardScreen.tsx
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Alert } from 'react-native';
+import { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -17,38 +17,39 @@ type Customer = {
 };
 
 // Define the route prop type to access the parameters
-// Add 'ManageUsers' to the navigation parameter list
 type RootStackParamList = {
     AdminDashboard: { user: Customer };
-    ManageUsers: undefined; // Add this line
+    ManageUsers: { user: Customer };
+    ManageProducts: { user: Customer };
+    ViewOrders: { user: Customer };
 };
+
 type AdminDashboardScreenRouteProp = RouteProp<RootStackParamList, 'AdminDashboard'>;
 type AdminDashboardScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'AdminDashboard'>;
 
 const AdminDashboardScreen: React.FC = () => {
     const route = useRoute<AdminDashboardScreenRouteProp>();
-    const navigation = useNavigation<AdminDashboardScreenNavigationProp>(); // Initialize navigation hook
+    const navigation = useNavigation<AdminDashboardScreenNavigationProp>();
     const { user } = route.params;
 
-    // State variable to hold the total number of customers
+    // State variables
     const [totalCustomers, setTotalCustomers] = useState<number>(0);
     const [totalProducts, setTotalProducts] = useState<number>(0);
     const [totalOrders, setTotalOrders] = useState<number>(0);
 
-    // Fetch data from the database when the component mounts
+    // Fetch data from the database
     useEffect(() => {
         const fetchDashboardData = async () => {
             try {
-                // Get all customers to count the total
                 const customers = await getCustomers();
                 setTotalCustomers(customers.length);
 
-                // Get total products and orders
                 const productsCount = await getTotalProducts();
-                setTotalProducts(productsCount);
+                setTotalProducts(productsCount || 0); 
                 
                 const ordersCount = await getTotalOrders();
-                setTotalOrders(ordersCount);
+                setTotalOrders(ordersCount || 0);
+
             } catch (error) {
                 console.error("Error fetching dashboard data:", error);
                 Alert.alert("Error", "Could not load dashboard data.");
@@ -56,15 +57,23 @@ const AdminDashboardScreen: React.FC = () => {
         };
 
         fetchDashboardData();
-    }, []); // Empty dependency array means this runs only once
+    }, []);
 
     const handleBack = () => {
-        // Add navigation logic here if you want to go back
+        navigation.goBack();
     };
     
-    // New function to handle navigation to the ManageUsersScreen
+    // Navigation Handlers
     const handleManageUsers = () => {
-        navigation.navigate('ManageUsers');
+        navigation.navigate('ManageUsers', { user: user });
+    };
+
+    const handleManageProducts = () => {
+        navigation.navigate('ManageProducts', { user: user });
+    };
+
+    const handleViewOrders = () => {
+        navigation.navigate('ViewOrders', { user: user });
     };
 
     return (
@@ -83,23 +92,22 @@ const AdminDashboardScreen: React.FC = () => {
             <View style={styles.content}>
                 <Text style={styles.addSectionTitle}>Add New User</Text>
                 
-                {/* Dashboard Cards with dynamic data */}
                 <TouchableOpacity style={styles.card} onPress={handleManageUsers}>
                     <Text style={styles.cardTitle}>Manage Users</Text>
                     <Text style={styles.cardText}>Total Customers: {totalCustomers}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.card}>
+
+                <TouchableOpacity style={styles.card} onPress={handleManageProducts}>
                     <Text style={styles.cardTitle}>Manage Products</Text>
                     <Text style={styles.cardText}>Total Products: {totalProducts}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.card}>
+
+                <TouchableOpacity style={styles.card} onPress={handleViewOrders}>
                     <Text style={styles.cardTitle}>View Orders</Text>
                     <Text style={styles.cardText}>Total Orders: {totalOrders}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.card}>
-                    <Text style={styles.cardTitle}>View Analytics</Text>
-                    <Text style={styles.cardText}>Key business insights</Text>
-                </TouchableOpacity>
+                
+                {/* View Analytics Card Removed */}
             </View>
         </SafeAreaView>
     );
